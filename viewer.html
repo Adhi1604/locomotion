@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Location Viewer (Admin)</title>
+    <style>
+      body {
+        font-family: -apple-system, Roboto, Arial, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        margin: 0;
+        padding: 20px;
+      }
+      h2 {
+        margin-top: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+      }
+      th,
+      td {
+        padding: 10px;
+        border-bottom: 1px solid #334155;
+        text-align: left;
+        font-size: 14px;
+      }
+      th {
+        color: #94a3b8;
+      }
+      a {
+        color: #4ade80;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>📍 Submitted Locations</h2>
+    <div id="status">Loading…</div>
+    <table id="table" style="display: none">
+      <thead>
+        <tr>
+          <th>Session</th>
+          <th>Lat</th>
+          <th>Lng</th>
+          <th>Accuracy (m)</th>
+          <th>Map</th>
+          <th>When</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        getDocs,
+        query,
+        orderBy,
+      } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+      // Use the SAME config as index.html
+      // const firebaseConfig = {
+      //   apiKey: "YOUR_API_KEY",
+      //   authDomain: "YOUR_PROJECT.firebaseapp.com",
+      //   projectId: "YOUR_PROJECT_ID",
+      //   storageBucket: "YOUR_PROJECT.appspot.com",
+      //   messagingSenderId: "YOUR_SENDER_ID",
+      //   appId: "YOUR_APP_ID"
+      // };
+
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+      const firebaseConfig = {
+        apiKey: "AIzaSyDn_FRtjiVdhvShjP1rDGkxcJxTC2OOTmE",
+        authDomain: "loco-24158.firebaseapp.com",
+        projectId: "loco-24158",
+        storageBucket: "loco-24158.firebasestorage.app",
+        messagingSenderId: "76848238446",
+        appId: "1:76848238446:web:7b9d33ce011fd8218ebb7f",
+        measurementId: "G-JK30F61FP8",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const rowsEl = document.getElementById("rows");
+      const statusEl = document.getElementById("status");
+      const tableEl = document.getElementById("table");
+
+      try {
+        const q = query(
+          collection(db, "locations"),
+          orderBy("createdAt", "desc"),
+        );
+        const snap = await getDocs(q);
+
+        if (snap.empty) {
+          statusEl.textContent = "No locations submitted yet.";
+        } else {
+          statusEl.style.display = "none";
+          tableEl.style.display = "table";
+          snap.forEach((doc) => {
+            const d = doc.data();
+            const when = d.createdAt
+              ? d.createdAt.toDate().toLocaleString()
+              : "—";
+            const mapLink = `https://www.google.com/maps?q=${d.lat},${d.lng}`;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+            <td>${d.sessionId}</td>
+            <td>${d.lat.toFixed(5)}</td>
+            <td>${d.lng.toFixed(5)}</td>
+            <td>${Math.round(d.accuracy)}</td>
+            <td><a href="${mapLink}" target="_blank">Open</a></td>
+            <td>${when}</td>`;
+            rowsEl.appendChild(tr);
+          });
+        }
+      } catch (err) {
+        statusEl.textContent = "Error loading data: " + err.message;
+      }
+    </script>
+  </body>
+</html>

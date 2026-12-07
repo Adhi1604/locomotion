@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Share Location</title>
+    <style>
+      body {
+        font-family: -apple-system, Roboto, Arial, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        margin: 0;
+        text-align: center;
+        padding: 20px;
+        box-sizing: border-box;
+      }
+      .card {
+        background: #1e293b;
+        padding: 32px 24px;
+        border-radius: 16px;
+        max-width: 380px;
+        width: 100%;
+      }
+      h2 {
+        margin-top: 0;
+      }
+      button {
+        background: #22c55e;
+        color: #0f172a;
+        border: none;
+        padding: 14px 28px;
+        font-size: 16px;
+        font-weight: 600;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 16px;
+      }
+      button:disabled {
+        background: #475569;
+        cursor: not-allowed;
+      }
+      #status {
+        margin-top: 16px;
+        font-size: 14px;
+        color: #94a3b8;
+        min-height: 20px;
+      }
+      .error {
+        color: #f87171 !important;
+      }
+      .success {
+        color: #4ade80 !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>📍 Share Your Location</h2>
+      <p>Tap the button below to share your current location.</p>
+      <button id="shareBtn">Share Location</button>
+      <div id="status"></div>
+    </div>
+
+    <!-- Firebase SDKs (client-side only, works fine on GitHub Pages) -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        serverTimestamp,
+      } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+      // 1. Replace with YOUR Firebase project config (see README.md)
+      // const firebaseConfig = {
+      //   apiKey: "YOUR_API_KEY",
+      //   authDomain: "YOUR_PROJECT.firebaseapp.com",
+      //   projectId: "YOUR_PROJECT_ID",
+      //   storageBucket: "YOUR_PROJECT.appspot.com",
+      //   messagingSenderId: "YOUR_SENDER_ID",
+      //   appId: "YOUR_APP_ID",
+      // };
+
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+      const firebaseConfig = {
+        apiKey: "AIzaSyDn_FRtjiVdhvShjP1rDGkxcJxTC2OOTmE",
+        authDomain: "loco-24158.firebaseapp.com",
+        projectId: "loco-24158",
+        storageBucket: "loco-24158.firebasestorage.app",
+        messagingSenderId: "76848238446",
+        appId: "1:76848238446:web:7b9d33ce011fd8218ebb7f",
+        measurementId: "G-JK30F61FP8",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      const btn = document.getElementById("shareBtn");
+      const statusEl = document.getElementById("status");
+
+      // Optional: read a session/name tag from the URL, e.g. index.html?session=abc123
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get("session") || "anonymous";
+
+      btn.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          statusEl.textContent = "Geolocation is not supported on this device.";
+          statusEl.className = "error";
+          return;
+        }
+
+        btn.disabled = true;
+        statusEl.textContent = "Requesting permission…";
+        statusEl.className = "";
+
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const data = {
+              sessionId,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+              userAgent: navigator.userAgent,
+              createdAt: serverTimestamp(),
+            };
+
+            try {
+              await addDoc(collection(db, "locations"), data);
+              statusEl.textContent =
+                "✅ Location shared successfully. Thank you!";
+              statusEl.className = "success";
+            } catch (err) {
+              statusEl.textContent = "Error saving location: " + err.message;
+              statusEl.className = "error";
+              btn.disabled = false;
+            }
+          },
+          (err) => {
+            btn.disabled = false;
+            statusEl.className = "error";
+            if (err.code === err.PERMISSION_DENIED) {
+              statusEl.textContent =
+                "Location permission denied. Please allow it to continue.";
+            } else {
+              statusEl.textContent = "Could not get location: " + err.message;
+            }
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+        );
+      });
+    </script>
+  </body>
+</html>
