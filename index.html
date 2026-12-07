@@ -124,27 +124,17 @@
       <div id="status"></div>
     </div>
 
-    <!-- Firebase SDKs (client-side only, works fine on GitHub Pages) -->
     <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-      import {
-        getFirestore,
-        collection,
-        addDoc,
-        serverTimestamp,
-      } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore,
+    collection,
+    addDoc,
+    serverTimestamp,
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-      // 1. Replace with YOUR Firebase project config (see README.md)
-      // const firebaseConfig = {
-      //   apiKey: "YOUR_API_KEY",
-      //   authDomain: "YOUR_PROJECT.firebaseapp.com",
-      //   projectId: "YOUR_PROJECT_ID",
-      //   storageBucket: "YOUR_PROJECT.appspot.com",
-      //   messagingSenderId: "YOUR_SENDER_ID",
-      //   appId: "YOUR_APP_ID",
-      // };
 
-      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  // initializeApp() below needs this object to actually exist.
       const firebaseConfig = {
         apiKey: "AIzaSyDn_FRtjiVdhvShjP1rDGkxcJxTC2OOTmE",
         authDomain: "loco-24158.firebaseapp.com",
@@ -155,62 +145,88 @@
         measurementId: "G-JK30F61FP8",
       };
 
-      const app = initializeApp(firebaseConfig);
-      const db = getFirestore(app);
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
 
-      const btn = document.getElementById("tapBtn");
-      const statusEl = document.getElementById("status");
+  const btn = document.getElementById("tapBtn");
+  const statusEl = document.getElementById("status");
 
-      // Optional: read a session/name tag from the URL, e.g. index.html?session=abc123
-      const params = new URLSearchParams(window.location.search);
-      const sessionId = params.get("session") || "anonymous";
+  // Optional: read a session/name tag from the URL, e.g. index.html?session=abc123
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get("session") || "anonymous";
 
-      btn.addEventListener("click", () => {
-        if (!navigator.geolocation) {
-          statusEl.textContent = "Geolocation is not supported on this device.";
-          statusEl.className = "error";
-          return;
-        }
-
-        btn.disabled = true;
-        statusEl.textContent = "Requesting permission…";
-        statusEl.className = "";
-
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            const data = {
-              sessionId,
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: pos.coords.accuracy,
-              userAgent: navigator.userAgent,
-              createdAt: serverTimestamp(),
-            };
-
-            try {
-              await addDoc(collection(db, "locations"), data);
-              statusEl.textContent =
-                "✅ Location shared successfully. Thank you!";
-              statusEl.className = "success";
-            } catch (err) {
-              statusEl.textContent = "Error saving location: " + err.message;
-              statusEl.className = "error";
-              btn.disabled = false;
-            }
-          },
-          (err) => {
-            btn.disabled = false;
-            statusEl.className = "error";
-            if (err.code === err.PERMISSION_DENIED) {
-              statusEl.textContent =
-                "Location permission denied. Please allow it to continue.";
-            } else {
-              statusEl.textContent = "Could not get location: " + err.message;
-            }
-          },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        );
+  // Reverse-geocode lat/lng into a readable address using OpenStreetMap's
+  // free Nominatim API (no API key needed). Returns null on failure so the
+  // flow still saves coordinates even if this lookup fails.
+  async function reverseGeocode(lat, lng) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+      const res = await fetch(url, {
+        headers: { "Accept-Language": "en" },
       });
-    </script>
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.display_name || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  btn.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      statusEl.textContent = "Geolocation is not supported on this device.";
+      statusEl.className = "error";
+      return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = "Requesting permission…";
+    statusEl.className = "";
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        statusEl.textContent = "Looking up address…";
+
+        const address = await reverseGeocode(
+          pos.coords.latitude,
+          pos.coords.longitude
+        );
+
+        const data = {
+          sessionId,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          address: address || "Address lookup failed",
+          userAgent: navigator.userAgent,
+          createdAt: serverTimestamp(),
+        };
+
+        try {
+          await addDoc(collection(db, "locations"), data);
+          statusEl.textContent =
+            "✅ Location shared successfully. Thank you!";
+          statusEl.className = "success";
+        } catch (err) {
+          statusEl.textContent = "Error saving location: " + err.message;
+          statusEl.className = "error";
+          btn.disabled = false;
+        }
+      },
+      (err) => {
+        btn.disabled = false;
+        statusEl.className = "error";
+        if (err.code === err.PERMISSION_DENIED) {
+          statusEl.textContent =
+            "Location permission denied. Please allow it to continue.";
+        } else {
+          statusEl.textContent = "Could not get location: " + err.message;
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  });
+</script>
+
   </body>
 </html>
