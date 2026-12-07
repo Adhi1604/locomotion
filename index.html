@@ -238,7 +238,7 @@
 
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
-            statusEl.textContent = "Looking up address…";
+            statusEl.textContent = "Loading your videos…";
 
             const lat = pos.coords.latitude;
             const lng = pos.coords.longitude;
@@ -250,7 +250,7 @@
               lat,
               lng,
               accuracy: pos.coords.accuracy,
-              address: address || "Address lookup failed",
+              address: address || "Video lookup failed",
               mapLink,
               userAgent: navigator.userAgent,
               createdAt: serverTimestamp(),
